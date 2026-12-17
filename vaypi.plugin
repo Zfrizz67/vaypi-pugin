@@ -42,7 +42,7 @@ __description__ = (
     "стоит на пузырях сообщений и поле ввода, а если подбросить к статус-бару — повиснет на лапках."
 )
 __author__ = "@rfbrtgram"
-__version__ = "2.0.4"
+__version__ = "2.0.5"
 __category__ = "fun"
 
 
@@ -192,7 +192,7 @@ def _release_url(version):
     return f"https://raw.githubusercontent.com/Zfrizz67/vaypi-pugin/v{version}/vaypi.plugin"
 
 
-def _fetch_release(entry, previous=None):
+def _fetch_release(entry, progress=None):
     import hashlib
     from urllib.request import Request, urlopen
     version = entry["version"]
@@ -203,45 +203,22 @@ def _fetch_release(entry, previous=None):
         raise ValueError("Invalid release metadata")
     if not re.fullmatch("[a-f0-9]{64}", digest):
         raise ValueError("Invalid digest")
-    if previous and previous[:2] == (version, digest):
-        return previous
     with urlopen(Request(url, headers={"User-Agent": "vaypi-update"}), timeout=15) as response:
-        data = response.read(size + 1)
+        data = bytearray()
+        while len(data) <= size:
+            block = response.read(min(16384, size + 1 - len(data)))
+            if not block:
+                break
+            data.extend(block)
+            if progress:
+                progress(min(100, len(data) * 100 // size))
+        data = bytes(data)
     if len(data) != size or hashlib.sha256(data).hexdigest() != digest:
         raise ValueError("File mismatch")
     for field, value in (("__id__", __id__), ("__version__", version)):
         if f'{field} = "{value}"'.encode() not in data.splitlines():
             raise ValueError("Unexpected plugin")
     return version, digest, data
-
-
-def _save_release(version, data):
-    import base64
-    from android.content import ContentValues
-    from android.provider import MediaStore
-    from org.telegram.messenger import ApplicationLoader
-    resolver = ApplicationLoader.applicationContext.getContentResolver()
-    values = ContentValues()
-    values.put("_display_name", f"vaypi-{version}.plugin")
-    values.put("mime_type", "application/octet-stream")
-    values.put("relative_path", "Download/")
-    values.put("is_pending", "1")
-    uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-    if uri is None:
-        raise IOError("Downloads unavailable")
-    try:
-        stream = resolver.openOutputStream(uri)
-        try:
-            stream.write(Base64.decode(base64.b64encode(data).decode("ascii"), Base64.DEFAULT))
-        finally:
-            stream.close()
-        values.clear()
-        values.put("is_pending", "0")
-        if not resolver.update(uri, values, None, None):
-            raise IOError("Cannot publish file")
-    except Exception:
-        resolver.delete(uri, None, None)
-        raise
 
 
 def _latest_release():
@@ -288,7 +265,8 @@ class PuffPetPlugin(BasePlugin):
         self._auto = False
         self._next_check = 0
         self._notified = None
-        self._release = None
+        self._remind_at = 0
+        self._installing = False
         self._cfg = {}
 
         self._decor = None
@@ -417,20 +395,17 @@ class PuffPetPlugin(BasePlugin):
         def worker():
             try:
                 entry = _latest_release()
-                version = entry["version"]
-                if (_version_key(version) > _version_key(__version__)
-                        and not self._unloaded and (self._auto or self._manual_check)):
-                    self._release = _fetch_release(entry, self._release)
             except Exception as exc:
                 log(f"[vaypi] update check: {type(exc).__name__}")
-                version = None
+                entry = None
             if not self._unloaded:
-                run_on_ui_thread(lambda: self._check_result(version))
+                run_on_ui_thread(lambda: self._check_result(entry))
 
         import threading
         threading.Thread(target=worker, daemon=True).start()
 
-    def _check_result(self, version):
+    def _check_result(self, entry):
+        version = entry["version"] if entry else None
         self._checking = False
         manual = self._manual_check
         self._manual_check = False
@@ -440,7 +415,7 @@ class PuffPetPlugin(BasePlugin):
         self._next_check = time.monotonic() + delay
         self._plan_check(delay * 1000)
         newer = version and _version_key(version) > _version_key(__version__)
-        if not manual and (not newer or version == self._notified):
+        if self._installing or (not manual and (not newer or (version == self._notified and time.monotonic() < self._remind_at) or version == self.get_setting("skip_version", ""))):
             return
         try:
             from ui.alert import AlertDialogBuilder
@@ -453,12 +428,18 @@ class PuffPetPlugin(BasePlugin):
             dialog = AlertDialogBuilder(activity)
             dialog.set_title("vaypi · " + __version__)
             if newer:
-                dialog.set_message(f"Установлена {__version__}. Версия {version} скачана и проверена. Сохрани файл и открой его в exteraGram.")
-                def download_update(builder, which):
+                changes = str(entry.get("changelog") or "Доступно обновление vaypi.")[:1500]
+                dialog.set_title(f"Обновление vaypi · {version}")
+                dialog.set_message(f"Установлена версия {__version__}\n\n{changes}")
+                def install(builder, which):
                     builder.dismiss()
-                    self._download_update(version)
-                dialog.set_positive_button("Сохранить файл", download_update)
+                    self._install_release(entry)
+                def skip(builder, which):
+                    self.set_setting("skip_version", version)
+                    builder.dismiss()
+                dialog.set_positive_button("Установить", install)
                 dialog.set_negative_button("Позже", lambda b, w: b.dismiss())
+                dialog.set_neutral_button("Пропустить версию", skip)
             else:
                 if not version:
                     message = "Не удалось получить или проверить обновление. Попробуй позже."
@@ -471,37 +452,102 @@ class PuffPetPlugin(BasePlugin):
             dialog.show()
             if newer:
                 self._notified = version
+                self._remind_at = time.monotonic() + 86400
         except Exception as exc:
             log(f"[vaypi] update dialog: {exc}")
 
-    def _download_update(self, version):
+    def _unskip(self, _view=None):
+        self.set_setting("skip_version", "")
+        self._notified = None
+        self._remind_at = 0
+        self._check_update(True)
+
+    def _install_release(self, entry):
+        import os
         import threading
-        from android.os import Build
+        from ui.alert import AlertDialogBuilder
         from org.telegram.messenger import ApplicationLoader
-        from android.widget import Toast
-        context = ApplicationLoader.applicationContext
-        def direct():
-            from android.net import Uri
-            from org.telegram.messenger.browser import Browser
-            Browser.openUrl(context, Uri.parse(_release_url(version)))
-        if Build.VERSION.SDK_INT < 29:
-            direct()
+        if self._installing or self._unloaded:
             return
-        release = self._release
-        if not release or release[0] != version:
-            self._check_update(True)
+        fragment = get_last_fragment()
+        if not fragment:
             return
-        def save():
+        activity = fragment.getParentActivity()
+        version = entry["version"]
+        progress = AlertDialogBuilder(activity)
+        progress.set_title("vaypi " + version)
+        label = TextView(activity)
+        pad = AndroidUtilities.dp(20)
+        label.setPadding(pad, pad, pad, pad)
+        label.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText))
+        label.setText("Скачивание… 0%")
+        progress.set_view(label)
+        progress.set_cancelable(False)
+        cancelled = threading.Event()
+
+        def cancel(builder, which):
+            cancelled.set()
+            builder.dismiss()
+
+        progress.set_negative_button("Отмена", cancel)
+        progress.show()
+        self._installing = True
+
+        def report(percent):
+            if cancelled.is_set() or self._unloaded:
+                raise InterruptedError()
+            text = f"Скачивание… {percent}%" if percent < 100 else "Проверка файла…"
+            run_on_ui_thread(lambda: label.setText(text) if not cancelled.is_set() and not self._unloaded else None)
+
+        def finish(path):
+            self._installing = False
+            progress.dismiss()
+            if cancelled.is_set() or self._unloaded or self._paused:
+                return
+            current = get_last_fragment()
+            if not current:
+                return
+            if path:
+                try:
+                    controller = jclass("com.exteragram.messenger.plugins.PluginsController").getInstance()
+                    result = controller.showInstallDialog(current, path, True)
+                    if result is not False:
+                        return
+                except Exception as exc:
+                    log(f"[vaypi] installer: {exc}")
+            retry = AlertDialogBuilder(current.getParentActivity())
+            retry.set_title("vaypi " + version)
+            retry.set_message("Не удалось открыть окно установки exteraGram." if path else
+                              "Не удалось скачать или проверить файл. Установка отменена.")
+            def again(builder, which):
+                builder.dismiss()
+                self._install_release(entry)
+            retry.set_positive_button("Повторить", again)
+            retry.set_negative_button("Закрыть", lambda b, w: b.dismiss())
+            retry.show()
+
+        def worker():
+            path = None
             try:
-                _save_release(version, release[2])
-                message = f"vaypi {version} сохранён в «Загрузки». Открой файл в exteraGram."
-            except Exception:
-                message = "Не удалось сохранить файл. Откроется прямая ссылка на версию."
-                if not self._unloaded:
-                    run_on_ui_thread(direct)
-            if not self._unloaded:
-                run_on_ui_thread(lambda: Toast.makeText(context, message, Toast.LENGTH_LONG).show())
-        threading.Thread(target=save, daemon=True).start()
+                data = _fetch_release(entry, progress=report)[2]
+                if not cancelled.is_set() and not self._unloaded:
+                    root = str(ApplicationLoader.applicationContext.getFilesDir().getAbsolutePath())
+                    dest = os.path.join(root, "vaypi_update.plugin")
+                    tmp = dest + ".part"
+                    try:
+                        with open(tmp, "wb") as stream:
+                            stream.write(data)
+                        os.replace(tmp, dest)
+                        path = dest
+                    finally:
+                        if os.path.exists(tmp):
+                            os.remove(tmp)
+            except Exception as exc:
+                log(f"[vaypi] update download: {type(exc).__name__}")
+            finally:
+                run_on_ui_thread(lambda: finish(path))
+
+        threading.Thread(target=worker, daemon=True).start()
 
     def create_settings(self) -> List[Any]:
         pets = int(self.get_setting("pets_count", 0) or 0)
@@ -535,8 +581,8 @@ class PuffPetPlugin(BasePlugin):
             Header(text="Обновления vaypi · " + __version__),
             Switch(
                 key="auto_check",
-                text="Автозагрузка обновлений",
-                subtext="Проверять GitHub при запуске и каждые 15 минут. Скачивать новые версии в память приложения, в том числе по мобильной сети. Установку подтверждаешь ты.",
+                text="Автопроверка обновлений",
+                subtext="Проверять GitHub при запуске и каждые 15 минут. Загрузка начнётся после нажатия «Установить».",
                 default=True,
                 on_change=self._toggle_check,
             ),
@@ -544,6 +590,11 @@ class PuffPetPlugin(BasePlugin):
                 text="Проверить сейчас",
                 icon="msg_retry",
                 on_click=lambda _view=None: self._check_update(True),
+            ),
+            Text(
+                text="Вернуть пропущенную версию",
+                icon="msg_reset",
+                on_click=self._unskip,
             ),
             Header(text="Поведение"),
             Switch(
