@@ -15,7 +15,7 @@ from android.view.animation import AccelerateInterpolator, OvershootInterpolator
 from android.widget import EditText, FrameLayout, ImageView, TextView
 from androidx.recyclerview.widget import RecyclerView
 from java import dynamic_proxy, jarray, jclass, jint
-from org.telegram.messenger import AndroidUtilities, MediaController, MessagesController, NotificationCenter, UserObject
+from org.telegram.messenger import AndroidUtilities, MediaController, NotificationCenter
 from org.telegram.ui import ChatActivity, LaunchActivity
 from org.telegram.ui.ActionBar import Theme
 
@@ -36,13 +36,13 @@ __description__ = (
     "**Тап** — ткнуть, **двойной тап** — прыжок, **удержание** — погладить "
     "(води пальцем туда-сюда), **перетаскивание** — перенести, **резкий бросок** — полёт.\n\n"
     "Иногда съедает кнопки и иконки — тапни его, и он всё выплюнет обратно."
-    "\n\nРадуется ласковым словам в сообщениях и ответах, показывает сердечки, "
+    "\n\nНа каждое новое сообщение показывает в облачке «42», «5opka boss» или «pyatorka», "
     "комментирует открытые чаты и танцует под музыку.\n\n"
     "**Потряси телефон** — vaypi полетит кувырком. С гравитацией съезжает при наклоне, "
     "стоит на пузырях сообщений и поле ввода, а если подбросить к статус-бару — повиснет на лапках."
 )
 __author__ = "@rfbrtgram"
-__version__ = "2.0.2"
+__version__ = "2.0.3"
 __category__ = "fun"
 UPDATE_LINK = "https://github.com/Zfrizz67/vaypi-pugin/raw/refs/heads/main/vaypi.plugin"
 
@@ -94,54 +94,7 @@ PATTERNS = {
     ),
 }
 
-PHRASES = {
-    "hello": ["Привет!", "Я vaypi!", "О, это ты!"],
-    "idle": [
-        "Чем помочь?",
-        "Хм…",
-        "Думаю…",
-        "Можно я тут посижу?",
-        "Ты молодец!",
-        "Не забудь попить воды",
-        "Пип-пип!",
-        "Мне нравится этот чат",
-        "*оглядывается*",
-        "Пишу код… шучу",
-        "Интересно, что там в чатах",
-    ],
-    "tap": ["Ой!", "Эй!", "Чего?", "Я тут!", "Хи!"],
-    "annoyed": ["Хватит тыкать!", "Щекотно же!", "Ну всё, обиделся", "Эй, полегче!"],
-    "pet": ["Мрр…", "Ещё!", "Приятно ♥", "Хи-хи", "Лучший день!", "♥♥♥"],
-    "drag": ["Ааа!", "Куда мы?", "Поставь меня!"],
-    "throw": ["Уиии!", "Я лечу!", "Ваааа!"],
-    "dizzy": ["Голова кружится…", "@_@", "Где я?"],
-    "wake": ["А? Что?", "Я не спал!", "*зевает*"],
-    "jump": ["Хоп!", "Йе!", "Ура!"],
-    "eat": ["Ням!", "Хрум-хрум", "Вкусная кнопка", "*жуёт*", "Ммм, пиксели", "Это было лишнее", "Добавки!"],
-    "spit": ["Ладно, отдаю!", "Тьфу!", "Ой, простите", "Забирай…", "Не бей!", "Оно само!"],
-    "mail": ["Котик, тебе пишут!", "Котя, смотри, сообщение ♥", "Солнышко, тебе письмо!"],
-    "sent": ["Улетело, котя!", "Ждём ответ вместе ♥", "Отправлено, солнышко!"],
-    "essay": ["Целое письмо, котик!", "Столько слов, котя ♥"],
-    "kitty": ["Мур-мур, котя ♥", "Кто тут котик? Я?", "Мяу, котёнок!"],
-    "sweet": ["Любими ♥", "Обнимаю, солнышко!", "Как нежно, зайка!"],
-    "kitty_sent": ["Мурчу вместе с тобой ♥", "Котику от меня привет!", "Мяу-мяу ♥"],
-    "sweet_sent": ["От меня тоже обнимашки!", "Как ласково ♥", "Я аж засмущался!"],
-    "love": ["Ааа, мило ♥", "♥♥♥", "Как трогательно!", "Любовь!"],
-    "laugh": ["Ахаха!", "Хи-хи-хи", "Смешно!", "Ха-ха!"],
-    "hi": ["Привет-привет!", "И тебе привет!", "Здрасьте!", "*машет*"],
-    "music": ["О, музыка!", "Танцуем!", "Это мой трек!", "♪♪♪"],
-    "listen": ["Слушаю…", "Кто это говорит?", "*внимательно слушает*"],
-    "music_end": ["Эх, закончилось", "Ещё!", "Хороший трек"],
-    "chat_again": ["О, опять этот чат", "Снова сюда?", "Опять {name}?", "Мы тут уже были"],
-    "chat_new": ["О, {name}!", "Это же {name}!", "Что пишет {name}?", "Привет, {name}!"],
-    "chat_self": ["Твои заметки!", "Избранное, уютно", "Что сохраним?"],
-    "shake": ["Аааа!", "Землетрясение!", "Хватит трясти!", "Уоооу!"],
-    "slide": ["Скользко!", "Уиии~", "Меня несёт!"],
-    "hang": ["Держусь!", "Помогите!", "Высоковато…", "Не отпущу!"],
-    "hang_fall": ["Ой-ой-ой!", "Не удержался!", "Падаю!"],
-    "peek": ["Ку-ку!", "Я тебя вижу", "*подглядывает*", "Ты тут?"],
-    "found": ["Нашёл меня!", "Эх, раскусил", "Я просто смотрел!"],
-}
+PHRASES = ("42", "5opka boss", "pyatorka")
 
 KEYWORDS = (
     ("kitty", re.compile(r"\b(?:котик(?:а|у|ом|и)?|котя+|котенька|котёнок|котенок|котейка|киса|кися|кисуня|котюня|котечка|котёнка|котенка)\b")),
@@ -151,8 +104,6 @@ KEYWORDS = (
     ("hi", re.compile(r"\b(?:привет\w*|здравствуй\w*|хай|салют|hello|hi|hey)\b")),
 )
 MAX_KEYWORD_TEXT = 400
-MAX_SCAN_MESSAGES = 10
-MAX_CHAT_VISITS = 200
 
 MAX_PARTICLES = 14
 
@@ -289,7 +240,6 @@ class PuffPetPlugin(BasePlugin):
         self._touch_listener = None
         self._msg_delegate = None
         self._observed_accounts = []
-        self._chat_visits = {}
         self._sensor_manager = None
         self._sensor_listener = None
         self._particles = []
@@ -364,9 +314,8 @@ class PuffPetPlugin(BasePlugin):
         try:
             text = getattr(params, "message", None)
             value = str(text) if text is not None else ""
-            length = len(value)
             mood = self._match_keyword([value[:MAX_KEYWORD_TEXT].lower()]) if self._cfg.get("tg_events", True) else None
-            run_on_ui_thread(lambda: self._on_sent(length, mood))
+            run_on_ui_thread(lambda: self._queue_reply(mood))
         except Exception as e:
             log(f"[{__id__}] send hook error: {e}")
         return HookResult()
@@ -374,6 +323,7 @@ class PuffPetPlugin(BasePlugin):
     def on_app_event(self, event_type):
         if event_type == AppEvent.PAUSE:
             self._paused = True
+            self._pending_replies = 0
             self._plan_check()
             if self._handler is not None and self._tick_r is not None:
                 self._handler.removeCallbacks(self._tick_r)
@@ -564,7 +514,7 @@ class PuffPetPlugin(BasePlugin):
                 key="tg_events",
                 text="Реакции на сообщения в Telegram",
                 default=True,
-                subtext="Сердечки на «котик», «котя», «любими», «зайка» и другие ласковые слова в сообщениях и твоих ответах. Реагирует и на открытие чатов.",
+                subtext="На входящие и исходящие сообщения отвечает в облачке. В чаты ничего не отправляет.",
                 icon="msg_notifications",
                 on_change=lambda v: self._on_cfg_change("tg_events", v),
             ),
@@ -908,9 +858,8 @@ class PuffPetPlugin(BasePlugin):
         self._media = None
         self._media_check = 0.0
         self._next_note = 0.0
-        self._next_msg_react = 0.0
-        self._next_sent_react = 0.0
-        self._next_affection = {False: 0.0, True: 0.0}
+        self._pending_replies = 0
+        self._next_reply = 0.0
         self._chat_dialog = 0
         self._next_chat_comment = now + 8.0
         self._rotation = 0
@@ -1074,6 +1023,7 @@ class PuffPetPlugin(BasePlugin):
                 self._squash_until = now + 0.1
 
         self._render(now)
+        self._show_reply(now)
         self._update_bubble(now, width, min_y)
 
     def _step_ground(self, dt, now, gravity, min_x, max_x, min_y, max_y):
@@ -1866,7 +1816,7 @@ class PuffPetPlugin(BasePlugin):
         if len(self._recent_taps) >= 6:
             self._recent_taps = []
             self._set_expr("angry", 2.5)
-            self._say("annoyed", force=True)
+            self._say("annoyed")
             self._haptic(1)
             return
         self._squash_until = now + 0.12
@@ -1898,14 +1848,8 @@ class PuffPetPlugin(BasePlugin):
             self._say("pet")
 
     def _can_react(self):
-        return (
-            self._running
-            and not self._paused
-            and self._pet is not None
-            and self._pos_ready
-            and self._cfg.get("tg_events", True)
-            and self._state in ("idle", "walk", "sleep", "peek")
-        )
+        return (self._running and not self._paused and not self._unloaded
+                and self._cfg.get("tg_events", True))
 
     def _wake_for_event(self, now):
         self._last_interaction = now
@@ -1924,28 +1868,14 @@ class PuffPetPlugin(BasePlugin):
             return
         if len(args) > 3 and args[3] is not None and int(args[3]) != 0:
             return
-        dialog_id = int(args[0])
         messages = args[1]
-        texts = []
-        incoming = False
-        for i in range(min(int(messages.size()), MAX_SCAN_MESSAGES)):
+        for i in range(int(messages.size())):
             message = messages.get(i)
             if message is None or message.isOut():
                 continue
-            incoming = True
-            text = message.messageOwner.message if message.messageOwner is not None else None
-            if text:
-                texts.append(str(text)[:MAX_KEYWORD_TEXT].lower())
-        if not incoming:
-            return
-        in_chat = dialog_id == self._chat_dialog
-        if not in_chat:
-            try:
-                if MessagesController.getInstance(account).isDialogMuted(dialog_id, 0):
-                    return
-            except Exception:
-                pass
-        self._react_incoming(self._match_keyword(texts), in_chat)
+            owner = getattr(message, "messageOwner", None)
+            text = str(getattr(owner, "message", "") or "")
+            self._queue_reply(self._match_keyword([text[:MAX_KEYWORD_TEXT].lower()]))
 
     def _match_keyword(self, texts):
         for mood, pattern in KEYWORDS:
@@ -1954,64 +1884,37 @@ class PuffPetPlugin(BasePlugin):
                     return mood
         return None
 
-    def _affection(self, mood, now, outgoing):
-        if now < self._next_affection[outgoing]:
-            return
-        self._next_affection[outgoing] = now + 1.5
-        self._wake_for_event(now)
-        self._set_expr("happy", 2.2)
-        for _ in range(3):
-            self._spawn_particle("heart")
-        self._say(mood + "_sent" if outgoing and mood != "love" else mood)
-        self._next_action = max(self._next_action, now + 2.5)
-        self._schedule(0)
-
-    def _react_incoming(self, mood, in_chat):
-        now = time.monotonic()
-        if mood in ("kitty", "sweet", "love"):
-            return self._affection(mood, now, False)
-        if mood is None and in_chat:
-            return
-        if now < self._next_msg_react:
-            return
-        self._next_msg_react = now + (3.0 if mood else 6.0)
-        self._wake_for_event(now)
-        if mood == "laugh":
-            self._set_expr("happy", 1.6)
-            self._hop(self._dp(420))
-            self._spawn_particle("spark")
-            self._say("laugh")
-        elif mood == "hi":
-            self._wave_until = now + 1.8
-            self._say("hi")
-        else:
-            self._look = random.choice((-1, 1))
-            self._set_expr("surprised", 0.7)
-            self._hop(self._dp(300))
-            self._say("mail")
-        self._next_action = max(self._next_action, now + 2.5)
-        self._schedule(0)
-
-    def _on_sent(self, length, mood=None):
+    def _queue_reply(self, mood):
         if not self._can_react():
             return
-        now = time.monotonic()
-        if mood in ("kitty", "sweet", "love"):
-            return self._affection(mood, now, True)
-        if now < self._next_sent_react:
+        if self._cfg.get("phrases", True):
+            self._pending_replies += 1
+        if not self._pos_ready or self._pet is None:
             return
-        self._next_sent_react = now + 1.5
+        now = time.monotonic()
         self._wake_for_event(now)
-        self._set_expr("happy", 1.2)
-        self._hop(self._dp(520))
-        for _ in range(2):
+        if mood in ("kitty", "sweet", "love"):
+            self._set_expr("happy", 2.2)
+            for _ in range(3):
+                self._spawn_particle("heart")
+        elif mood == "hi":
+            self._wave_until = now + 1.8
+        elif mood == "laugh":
+            self._set_expr("happy", 1.6)
             self._spawn_particle("spark")
-        if length > 300:
-            self._say("essay")
-        elif random.random() < 0.3:
-            self._say("sent")
-        self._next_action = max(self._next_action, now + 2.5)
-        self._schedule(0)
+        self._show_reply(now)
+
+    def _show_reply(self, now):
+        if not self._pending_replies:
+            return
+        if not self._can_react() or not self._cfg.get("phrases", True):
+            self._pending_replies = 0
+            return
+        if self._bubble is None or now < self._next_reply:
+            return
+        self._pending_replies -= 1
+        self._say("message")
+        self._next_reply = now + (0.65 if self._pending_replies > 3 else 1.2)
 
     def _poll_media(self, now):
         if now < self._media_check:
@@ -2063,39 +1966,10 @@ class PuffPetPlugin(BasePlugin):
         self._chat_dialog = dialog_id
         if not dialog_id or not self._cfg.get("tg_events", True):
             return
-        visits = self._chat_visits.pop(dialog_id, 0) + 1
-        self._chat_visits[dialog_id] = visits
-        if len(self._chat_visits) > MAX_CHAT_VISITS:
-            self._chat_visits.pop(next(iter(self._chat_visits)))
         if now < self._next_chat_comment or self._state not in ("idle", "walk") or random.random() > 0.4:
             return
         self._next_chat_comment = now + 25.0
-        is_self, name = self._chat_name(fragment)
-        if is_self:
-            self._say("chat_self")
-        elif visits > 1:
-            self._say("chat_again", name=name)
-        else:
-            self._say("chat_new", name=name)
-
-    def _chat_name(self, fragment):
-        name = None
-        try:
-            user = fragment.getCurrentUser()
-            if user is not None:
-                if UserObject.isUserSelf(user):
-                    return True, None
-                name = UserObject.getFirstName(user)
-            else:
-                chat = fragment.getCurrentChat()
-                if chat is not None:
-                    name = chat.title
-        except Exception:
-            name = None
-        name = str(name).strip() if name else ""
-        if len(name) > 20:
-            name = name[:19].rstrip() + "…"
-        return False, (name or None)
+        self._say("chat")
 
     def _set_expr(self, expr, duration):
         self._expr = expr
@@ -2164,16 +2038,12 @@ class PuffPetPlugin(BasePlugin):
             pass
         self._remove_view(view)
 
-    def _say(self, category, force=False, name=None):
-        if self._bubble is None or (not force and not self._cfg.get("phrases", True)):
+    def _say(self, category):
+        if self._bubble is None or not self._cfg.get("phrases", True):
             return
-        phrases = PHRASES.get(category, [category])
-        if name is None:
-            phrases = [p for p in phrases if "{name}" not in p] or phrases
-        options = [p for p in phrases if p != self._last_phrase] or phrases
-        text = random.choice(options)
-        if "{name}" in text:
-            text = text.replace("{name}", name or "")
+        if category != "message" and (self._pending_replies or time.monotonic() < self._next_reply):
+            return
+        text = random.choice([phrase for phrase in PHRASES if phrase != self._last_phrase])
         self._last_phrase = text
         now = time.monotonic()
         try:
