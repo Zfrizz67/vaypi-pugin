@@ -42,7 +42,7 @@ __description__ = (
     "стоит на пузырях сообщений и поле ввода, а если подбросить к статус-бару — повиснет на лапках."
 )
 __author__ = "@rfbrtgram"
-__version__ = "2.0.1"
+__version__ = "2.0.2"
 __category__ = "fun"
 UPDATE_LINK = "https://github.com/Zfrizz67/vaypi-pugin/raw/refs/heads/main/vaypi.plugin"
 
@@ -238,20 +238,34 @@ def _version_key(value):
 
 
 def _latest_version():
+    import base64
     import json
     from urllib.request import Request, urlopen
-    url = "https://raw.githubusercontent.com/Zfrizz67/vaypi-pugin/main/extera-plugins.json"
-    request = Request(url, headers={"Cache-Control": "no-cache"})
-    with urlopen(request, timeout=10) as response:
-        raw = response.read(1048577)
-    if len(raw) > 1048576:
-        raise ValueError("Index too large")
-    index = json.loads(raw)
-    if index["schema"] != 1:
-        raise ValueError("Unknown schema")
-    entry, = [item for item in index["plugins"] if item.get("id") == __id__]
-    _version_key(entry["version"])
-    return entry["version"]
+    urls = (
+        "https://api.github.com/repos/Zfrizz67/vaypi-pugin/contents/extera-plugins.json?ref=main",
+        "https://raw.githubusercontent.com/Zfrizz67/vaypi-pugin/main/extera-plugins.json",
+    )
+    versions = []
+    for url in urls:
+        try:
+            request = Request(url, headers={"Cache-Control": "no-cache", "User-Agent": "vaypi-update"})
+            with urlopen(request, timeout=6) as response:
+                raw = response.read(1048577)
+            if len(raw) > 1048576:
+                raise ValueError("Index too large")
+            index = json.loads(raw)
+            if index.get("encoding") == "base64":
+                index = json.loads(base64.b64decode(index["content"]))
+            if index["schema"] != 1:
+                raise ValueError("Unknown schema")
+            entry, = [item for item in index["plugins"] if item.get("id") == __id__]
+            _version_key(entry["version"])
+            versions.append(entry["version"])
+        except Exception as exc:
+            log(f"[vaypi] update source: {type(exc).__name__}")
+    if not versions:
+        raise ValueError("No valid update source")
+    return max(versions, key=_version_key)
 
 
 class PuffPetPlugin(BasePlugin):
@@ -428,14 +442,20 @@ class PuffPetPlugin(BasePlugin):
             dialog = AlertDialogBuilder(activity)
             dialog.set_title("vaypi · " + __version__)
             if newer:
-                dialog.set_message(f"Доступна версия {version}. Скачай файл и открой его в exteraGram для установки.")
+                dialog.set_message(f"Установлена {__version__}. На GitHub доступна {version}. Скачай файл и открой его в exteraGram для установки.")
                 def download_update(builder, which):
                     builder.dismiss()
                     self._download_update(version)
                 dialog.set_positive_button("Скачать обновление", download_update)
                 dialog.set_negative_button("Позже", lambda b, w: b.dismiss())
             else:
-                dialog.set_message("Обновлений нет." if version else "Не удалось проверить GitHub. Попробуй позже.")
+                if not version:
+                    message = "Не удалось проверить GitHub. Попробуй позже."
+                elif _version_key(version) < _version_key(__version__):
+                    message = f"Установлена {__version__}. GitHub вернул более старую версию {version}. Повтори проверку позже."
+                else:
+                    message = f"Установлена {__version__}. На GitHub та же версия ({version})."
+                dialog.set_message(message)
                 dialog.set_positive_button("ОК", lambda b, w: b.dismiss())
             dialog.show()
             if newer:
