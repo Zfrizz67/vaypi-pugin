@@ -5,7 +5,7 @@ import time
 from typing import Any, List
 
 from android.content import Context
-from android.graphics import Bitmap, BitmapFactory, PorterDuff, Canvas, Paint
+from android.graphics import Bitmap, BitmapFactory, Canvas, Paint
 from android.graphics.drawable import GradientDrawable
 from android.hardware import Sensor, SensorEventListener, SensorManager
 from android.os import Handler, Looper
@@ -35,15 +35,14 @@ __description__ = (
     "Пушистый щенок, который живёт поверх интерфейса.\n\n"
     "**Тап** — ткнуть, **двойной тап** — прыжок, **удержание** — погладить "
     "(води пальцем туда-сюда), **перетаскивание** — перенести, **резкий бросок** — полёт.\n\n"
-    "Иногда съедает кнопки и иконки — тапни его, и он всё выплюнет обратно. "
-    "Переевший vaypi оставляет кучку — тапни её, чтобы убрать.\n\n"
-    "Замечает новые сообщения и твои ответы, радуется «привет», «люблю» и «ахаха», "
+    "Иногда съедает кнопки и иконки — тапни его, и он всё выплюнет обратно."
+    "\n\nРадуется ласковым словам в сообщениях и ответах, показывает сердечки, "
     "комментирует открытые чаты и танцует под музыку.\n\n"
     "**Потряси телефон** — vaypi полетит кувырком. С гравитацией съезжает при наклоне, "
     "стоит на пузырях сообщений и поле ввода, а если подбросить к статус-бару — повиснет на лапках."
 )
 __author__ = "@rfbrtgram"
-__version__ = "1.9"
+__version__ = "1.10"
 __category__ = "fun"
 UPDATE_LINK = "https://t.me/exteraPluginRepo?git=https%3A%2F%2Fgithub.com%2FZfrizz67%2Fvaypi-pugin"
 
@@ -54,14 +53,6 @@ SIZE_ITEMS = ["Маленький", "Средний", "Большой"]
 SIZE_DP = [3.0, 4.0, 5.0]
 
 SKIN_ITEMS = ["Щенок", "С малышом", "Обнимает хвост", "В коробке"]
-PALETTES = [
-    ("Оригинал", 0),
-    ("Мятный", 0x404FBF98),
-    ("Лавандовый", 0x409B8AEE),
-    ("Небесный", 0x404FA8E8),
-    ("Розовый", 0x40EE85AE),
-    ("Графит", 0x505E6670),
-]
 SLEEP_ITEMS = ["Через 1 минуту", "Через 3 минуты", "Через 10 минут", "Никогда"]
 SLEEP_SECONDS = [60, 180, 600, 0]
 
@@ -69,7 +60,6 @@ HEART_COLOR = 0xFFFF5C7A
 ZZZ_COLOR = 0xFF8FA3BF
 SPARK_COLOR = 0xFFFFC94D
 NOTE_COLOR = 0xFF6FB8FF
-POOP_COLORS = {"X": 0xFF8A5A33, "o": 0xFFB27D4E, "w": 0xFFFFFFFF, "k": 0xFF1A1A1A}
 
 PATTERNS = {
     "heart": (
@@ -102,15 +92,6 @@ PATTERNS = {
         "XXX.XXX",
         "XXX.XXX",
     ),
-    "poop": (
-        "....X....",
-        "...XXo...",
-        "..XXXXX..",
-        ".XXXXXXo.",
-        ".XwkXwkX.",
-        "XXXXXXXXo",
-        "XXXXXXXXX",
-    ),
 }
 
 PHRASES = {
@@ -138,9 +119,13 @@ PHRASES = {
     "jump": ["Хоп!", "Йе!", "Ура!"],
     "eat": ["Ням!", "Хрум-хрум", "Вкусная кнопка", "*жуёт*", "Ммм, пиксели", "Это было лишнее", "Добавки!"],
     "spit": ["Ладно, отдаю!", "Тьфу!", "Ой, простите", "Забирай…", "Не бей!", "Оно само!"],
-    "mail": ["Тебе пишут!", "Сообщение!", "Кто-то написал!", "Динь-динь!", "Смотри, новенькое!"],
-    "sent": ["Отправлено!", "Улетело!", "Хорошо сказано!", "Пиу!", "Жду ответа!"],
-    "essay": ["Ого, целое эссе", "Это роман?", "Много букв!", "Я не дочитал…"],
+    "mail": ["Котик, тебе пишут!", "Котя, смотри, сообщение ♥", "Солнышко, тебе письмо!"],
+    "sent": ["Улетело, котя!", "Ждём ответ вместе ♥", "Отправлено, солнышко!"],
+    "essay": ["Целое письмо, котик!", "Столько слов, котя ♥"],
+    "kitty": ["Мур-мур, котя ♥", "Кто тут котик? Я?", "Мяу, котёнок!"],
+    "sweet": ["Любими ♥", "Обнимаю, солнышко!", "Как нежно, зайка!"],
+    "kitty_sent": ["Мурчу вместе с тобой ♥", "Котику от меня привет!", "Мяу-мяу ♥"],
+    "sweet_sent": ["От меня тоже обнимашки!", "Как ласково ♥", "Я аж засмущался!"],
     "love": ["Ааа, мило ♥", "♥♥♥", "Как трогательно!", "Любовь!"],
     "laugh": ["Ахаха!", "Хи-хи-хи", "Смешно!", "Ха-ха!"],
     "hi": ["Привет-привет!", "И тебе привет!", "Здрасьте!", "*машет*"],
@@ -156,11 +141,11 @@ PHRASES = {
     "hang_fall": ["Ой-ой-ой!", "Не удержался!", "Падаю!"],
     "peek": ["Ку-ку!", "Я тебя вижу", "*подглядывает*", "Ты тут?"],
     "found": ["Нашёл меня!", "Эх, раскусил", "Я просто смотрел!"],
-    "poop": ["Упс…", "Это не я!", "Ой…", "Кнопки были лишними", "*краснеет*"],
-    "clean": ["Спасибо!", "Прости…", "Больше не буду!", "Ты лучший"],
 }
 
 KEYWORDS = (
+    ("kitty", re.compile(r"\b(?:котик(?:а|у|ом|и)?|котя+|котенька|котёнок|котенок|котейка|киса|кися|кисуня|котюня|котечка|котёнка|котенка)\b")),
+    ("sweet", re.compile(r"\b(?:любими+|любим(?:ый|ая|ые|ка|очка|енький|енькая|ого|ую)|солнышко|солнце|зай(?:ка|чик|чонок|ки)|лапочка|малыш(?:ка)?|мил(?:ый|ая)|родн(?:ой|ая)|пупсик|булочка)\b")),
     ("love", re.compile(r"❤|♥|💕|💖|😘|😍|🥰|\bлюблю\b|\bобнима\w*|\bцелую\b|\blove\b")),
     ("laugh", re.compile(r"(?:ха){2,}|(?:хе){2,}|(?:хи){2,}|\bлол\b|\blol\b|\bржу\w*|😂|🤣")),
     ("hi", re.compile(r"\b(?:привет\w*|здравствуй\w*|хай|салют|hello|hi|hey)\b")),
@@ -176,8 +161,6 @@ MAX_EATEN = 5
 EAT_SCAN_LIMIT = 900
 EAT_COOLDOWN = (40.0, 120.0)
 
-MAX_POOPS = 3
-POOP_EVERY = (3, 5)
 
 EARTH_G = 9.81
 SHAKE_JERK = 14.0
@@ -232,18 +215,6 @@ class ShakeListener(dynamic_proxy(SensorEventListener)):
         pass
 
 
-class PoopClickListener(dynamic_proxy(View.OnClickListener)):
-    def __init__(self, plugin):
-        super().__init__()
-        self.plugin = plugin
-
-    def onClick(self, view):
-        try:
-            self.plugin._clean_poop(view)
-        except Exception as e:
-            log(f"[{__id__}] poop click error: {e}")
-
-
 class NewMessagesDelegate(dynamic_proxy(NotificationCenter.NotificationCenterDelegate)):
     def __init__(self, plugin):
         super().__init__()
@@ -278,8 +249,6 @@ class PuffPetPlugin(BasePlugin):
         self._chat_visits = {}
         self._sensor_manager = None
         self._sensor_listener = None
-        self._poop_listener = None
-        self._poops = []
         self._particles = []
         self._flying = []
         self._eaten = []
@@ -348,8 +317,10 @@ class PuffPetPlugin(BasePlugin):
     def on_send_message_hook(self, account, params):
         try:
             text = getattr(params, "message", None)
-            length = len(str(text)) if text is not None else 0
-            run_on_ui_thread(lambda: self._on_sent(length))
+            value = str(text) if text is not None else ""
+            length = len(value)
+            mood = self._match_keyword([value[:MAX_KEYWORD_TEXT].lower()]) if self._cfg.get("tg_events", True) else None
+            run_on_ui_thread(lambda: self._on_sent(length, mood))
         except Exception as e:
             log(f"[{__id__}] send hook error: {e}")
         return HookResult()
@@ -373,7 +344,6 @@ class PuffPetPlugin(BasePlugin):
     def create_settings(self) -> List[Any]:
         pets = int(self.get_setting("pets_count", 0) or 0)
         eaten = int(self.get_setting("eaten_count", 0) or 0)
-        cleaned = int(self.get_setting("poops_cleaned", 0) or 0)
         return [
             Header(text="Питомец"),
             Switch(
@@ -399,14 +369,6 @@ class PuffPetPlugin(BasePlugin):
                 items=SKIN_ITEMS,
                 icon="msg_emoji_cat",
                 on_change=lambda v: self._on_cfg_change("skin", v),
-            ),
-            Selector(
-                key="color",
-                text="Оттенок",
-                default=0,
-                items=[p[0] for p in PALETTES],
-                icon="msg_colors",
-                on_change=lambda v: self._on_cfg_change("color", v),
             ),
             Header(text="Обновления vaypi · " + __version__),
             Text(
@@ -457,14 +419,6 @@ class PuffPetPlugin(BasePlugin):
                 on_change=lambda v: self._on_cfg_change("eat", v),
             ),
             Switch(
-                key="poop",
-                text="Какает",
-                default=True,
-                subtext="После 3–5 съеденных кнопок оставляет кучку. Тапни её — уберёшь",
-                icon="msg_clear",
-                on_change=lambda v: self._on_cfg_change("poop", v),
-            ),
-            Switch(
                 key="shake",
                 text="Чувствует тряску",
                 default=True,
@@ -474,9 +428,9 @@ class PuffPetPlugin(BasePlugin):
             ),
             Switch(
                 key="tg_events",
-                text="Реагирует на Telegram",
+                text="Реакции на сообщения в Telegram",
                 default=True,
-                subtext="Новые сообщения, твои ответы, «привет», «люблю», «ахаха» и открытые чаты",
+                subtext="Сердечки на «котик», «котя», «любими», «зайка» и другие ласковые слова в сообщениях и твоих ответах. Реагирует и на открытие чатов.",
                 icon="msg_notifications",
                 on_change=lambda v: self._on_cfg_change("tg_events", v),
             ),
@@ -517,11 +471,6 @@ class PuffPetPlugin(BasePlugin):
                 subtext=f"{eaten} шт.",
                 icon="msg_stats",
             ),
-            Text(
-                text="Убрано кучек",
-                subtext=f"{cleaned} шт.",
-                icon="msg_delete",
-            ),
             Divider(
                 text="Тап — ткнуть, двойной тап — прыжок, удержание — погладить "
                      "(води пальцем туда-сюда), перетаскивание — перенести, резкий бросок — полёт. "
@@ -535,7 +484,6 @@ class PuffPetPlugin(BasePlugin):
             "show": bool(self.get_setting("show", True)),
             "size": int(self.get_setting("size", 1) or 0),
             "skin": int(self.get_setting("skin", 0) or 0),
-            "color": int(self.get_setting("color", 0) or 0),
             "gravity": bool(self.get_setting("gravity", False)),
             "wander": bool(self.get_setting("wander", True)),
             "phrases": bool(self.get_setting("phrases", True)),
@@ -544,7 +492,6 @@ class PuffPetPlugin(BasePlugin):
             "eat": bool(self.get_setting("eat", True)),
             "tg_events": bool(self.get_setting("tg_events", True)),
             "dance": bool(self.get_setting("dance", True)),
-            "poop": bool(self.get_setting("poop", True)),
             "shake": bool(self.get_setting("shake", True)),
         }
 
@@ -552,14 +499,12 @@ class PuffPetPlugin(BasePlugin):
         self._cfg[key] = value
         if key == "show":
             run_on_ui_thread(lambda: self._apply_show(bool(value)))
-        elif key in ("size", "color", "skin"):
+        elif key in ("size", "skin"):
             run_on_ui_thread(self._rebuild_sprites)
         elif key == "sleep" and self._state == "sleep":
             self._last_interaction = time.monotonic()
         elif key == "eat" and not value:
             run_on_ui_thread(self._give_back)
-        elif key == "poop" and not value:
-            run_on_ui_thread(self._remove_poops)
         elif key == "shake":
             run_on_ui_thread(self._start_sensor if value else self._stop_sensor)
         elif key == "gravity" and not value:
@@ -703,7 +648,6 @@ class PuffPetPlugin(BasePlugin):
 
     def _detach_views(self):
         self._restore_all()
-        self._remove_poops()
         for view in list(self._particles):
             self._remove_view(view)
         self._particles = []
@@ -713,7 +657,6 @@ class PuffPetPlugin(BasePlugin):
         self._bubble = None
         self._decor = None
         self._touch_listener = None
-        self._poop_listener = None
         self._touch = None
         self._platform = None
         self._platforms = []
@@ -766,24 +709,14 @@ class PuffPetPlugin(BasePlugin):
             self._portrait = bitmap
             self._active_skin = skin
         view.setImageBitmap(self._portrait)
-        idx = clamp(int(self._cfg.get("color", 0)), 0, len(PALETTES) - 1)
-        tint = PALETTES[idx][1]
-        if tint:
-            view.setColorFilter(jint(as_java_color(tint)), PorterDuff.Mode.SRC_ATOP)
-        else:
-            view.clearColorFilter()
 
     def _particle_bitmap(self, kind):
         bmp = self._particle_bitmaps.get(kind)
         if bmp is not None:
             return bmp
         rows = PATTERNS[kind]
-        if kind == "poop":
-            colors = POOP_COLORS
-            s = max(2, int(self._unit * 0.9))
-        else:
-            colors = {"X": {"heart": HEART_COLOR, "zzz": ZZZ_COLOR, "spark": SPARK_COLOR, "note": NOTE_COLOR}[kind]}
-            s = max(2, int(self._unit * 0.75))
+        colors = {"X": {"heart": HEART_COLOR, "zzz": ZZZ_COLOR, "spark": SPARK_COLOR, "note": NOTE_COLOR}[kind]}
+        s = max(2, int(self._unit * 0.75))
         bmp = Bitmap.createBitmap(len(rows[0]) * s, len(rows) * s, Bitmap.Config.ARGB_8888)
         canvas = Canvas(bmp)
         paints = {}
@@ -843,6 +776,7 @@ class PuffPetPlugin(BasePlugin):
         self._next_note = 0.0
         self._next_msg_react = 0.0
         self._next_sent_react = 0.0
+        self._next_affection = {False: 0.0, True: 0.0}
         self._chat_dialog = 0
         self._next_chat_comment = now + 8.0
         self._rotation = 0
@@ -866,8 +800,6 @@ class PuffPetPlugin(BasePlugin):
         self._peek_phase_until = 0.0
         self._peek_end = 0.0
         self._peek_moving = False
-        self._poop_due = 0.0
-        self._poop_need = random.randint(*POOP_EVERY)
         self._platform_span = None
         self._next_peek = now + PEEK_AFTER
 
@@ -1084,10 +1016,6 @@ class PuffPetPlugin(BasePlugin):
             self._look = 0
             self._next_z = now + 0.6
             self._hide_bubble()
-            return
-
-        if self._poop_due and now >= self._poop_due and not self._hop_active and not self._walk_in:
-            self._do_poop(now, min_x, max_x)
             return
 
         if self._media:
@@ -1892,20 +1820,29 @@ class PuffPetPlugin(BasePlugin):
                     return mood
         return None
 
+    def _affection(self, mood, now, outgoing):
+        if now < self._next_affection[outgoing]:
+            return
+        self._next_affection[outgoing] = now + 1.5
+        self._wake_for_event(now)
+        self._set_expr("happy", 2.2)
+        for _ in range(3):
+            self._spawn_particle("heart")
+        self._say(mood + "_sent" if outgoing and mood != "love" else mood)
+        self._next_action = max(self._next_action, now + 2.5)
+        self._schedule(0)
+
     def _react_incoming(self, mood, in_chat):
         now = time.monotonic()
+        if mood in ("kitty", "sweet", "love"):
+            return self._affection(mood, now, False)
         if mood is None and in_chat:
             return
         if now < self._next_msg_react:
             return
         self._next_msg_react = now + (3.0 if mood else 6.0)
         self._wake_for_event(now)
-        if mood == "love":
-            self._set_expr("happy", 2.2)
-            for _ in range(3):
-                self._spawn_particle("heart")
-            self._say("love")
-        elif mood == "laugh":
+        if mood == "laugh":
             self._set_expr("happy", 1.6)
             self._hop(self._dp(420))
             self._spawn_particle("spark")
@@ -1921,10 +1858,12 @@ class PuffPetPlugin(BasePlugin):
         self._next_action = max(self._next_action, now + 2.5)
         self._schedule(0)
 
-    def _on_sent(self, length):
+    def _on_sent(self, length, mood=None):
         if not self._can_react():
             return
         now = time.monotonic()
+        if mood in ("kitty", "sweet", "love"):
+            return self._affection(mood, now, True)
         if now < self._next_sent_react:
             return
         self._next_sent_react = now + 1.5
@@ -2300,96 +2239,6 @@ class PuffPetPlugin(BasePlugin):
             pass
         if random.random() < 0.7:
             self._say("eat")
-        if self._cfg.get("poop", True):
-            try:
-                meter = int(self.get_setting("poop_meter", 0) or 0) + 1
-                if meter >= self._poop_need:
-                    meter = 0
-                    self._poop_need = random.randint(*POOP_EVERY)
-                    self._poop_due = now + random.uniform(5.0, 10.0)
-                self.set_setting("poop_meter", meter)
-            except Exception as e:
-                log(f"[{__id__}] poop meter error: {e}")
-
-    def _do_poop(self, now, min_x, max_x):
-        self._poop_due = 0.0
-        if not self._cfg.get("poop", True) or self._decor is None or self._pet is None:
-            return
-        if len(self._poops) >= MAX_POOPS:
-            return
-        side = -self._look if self._look else random.choice((-1, 1))
-        try:
-            bmp = self._particle_bitmap("poop")
-            bw, bh = bmp.getWidth(), bmp.getHeight()
-            pad = AndroidUtilities.dp(6)
-            view = ImageView(self._pet.getContext())
-            view.setImageBitmap(bmp)
-            view.setScaleType(ImageView.ScaleType.CENTER)
-            view.setPadding(pad, pad, pad, pad)
-            if self._poop_listener is None:
-                self._poop_listener = PoopClickListener(self)
-            view.setOnClickListener(self._poop_listener)
-            index = max(0, self._decor.indexOfChild(self._pet))
-            self._decor.addView(view, index, FrameLayout.LayoutParams(bw + pad * 2, bh + pad * 2))
-            feet = self._y + self._h
-            px = self._x + self._w / 2.0 + side * self._w * 0.42 - bw / 2.0 - pad
-            px = clamp(px, 0.0, float(self._decor.getWidth() - bw - pad * 2))
-            view.setTranslationX(float(px))
-            view.setTranslationY(float(feet - bh - pad))
-            view.setScaleX(0.1)
-            view.setScaleY(0.1)
-            anim = view.animate().scaleX(1.0).scaleY(1.0)
-            anim.setInterpolator(OvershootInterpolator(2.0))
-            anim.setDuration(320)
-            anim.start()
-            self._poops.append(view)
-        except Exception as e:
-            log(f"[{__id__}] poop error: {e}")
-            return
-        self._squash_until = now + 0.2
-        self._set_expr("happy", 1.8)
-        self._haptic(3)
-        self._say("poop")
-        self._look = -side
-        target = clamp(self._x - side * random.uniform(self._dp(40), self._dp(80)), min_x, max_x)
-        if abs(target - self._x) > self._dp(12):
-            self._walk_target = target
-            self._state = "walk"
-        self._next_action = now + random.uniform(3.0, 6.0)
-
-    def _clean_poop(self, view):
-        target = None
-        for poop in self._poops:
-            if poop.equals(view):
-                target = poop
-                break
-        if target is None:
-            return
-        self._poops.remove(target)
-        target.setClickable(False)
-        cx = float(target.getTranslationX()) + target.getWidth() / 2.0
-        cy = float(target.getTranslationY()) + target.getHeight() / 2.0
-        for _ in range(3):
-            self._spawn_particle("spark", origin=(cx, cy))
-        anim = target.animate().scaleX(0.0).scaleY(0.0).alpha(0.0).rotation(90.0).setDuration(260)
-        anim.withEndAction(R(lambda v=target: self._remove_view(v)))
-        anim.start()
-        try:
-            self.set_setting("poops_cleaned", int(self.get_setting("poops_cleaned", 0) or 0) + 1)
-        except Exception:
-            pass
-        self._haptic(3)
-        if self._pet is not None and self._state in ("idle", "walk"):
-            self._set_expr("happy", 1.5)
-            if random.random() < 0.7:
-                self._say("clean")
-            self._schedule(0)
-
-    def _remove_poops(self):
-        poops = self._poops
-        self._poops = []
-        for view in poops:
-            self._remove_view(view)
 
     def _prune_eaten(self):
         kept = []
