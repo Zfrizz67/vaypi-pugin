@@ -42,9 +42,9 @@ __description__ = (
     "стоит на пузырях сообщений и поле ввода, а если подбросить к статус-бару — повиснет на лапках."
 )
 __author__ = "@rfbrtgram"
-__version__ = "2.0.0"
+__version__ = "2.0.1"
 __category__ = "fun"
-UPDATE_LINK = "https://t.me/exteraPluginRepo?git=https%3A%2F%2Fgithub.com%2FZfrizz67%2Fvaypi-pugin%2Ftree%2Fmain"
+UPDATE_LINK = "https://github.com/Zfrizz67/vaypi-pugin/raw/refs/heads/main/vaypi.plugin"
 
 
 GRID_W = 18
@@ -246,10 +246,10 @@ def _latest_version():
         raw = response.read(1048577)
     if len(raw) > 1048576:
         raise ValueError("Index too large")
-    catalog = json.loads(raw)
-    if catalog["schema"] != 1:
+    index = json.loads(raw)
+    if index["schema"] != 1:
         raise ValueError("Unknown schema")
-    entry, = [item for item in catalog["plugins"] if item.get("id") == __id__]
+    entry, = [item for item in index["plugins"] if item.get("id") == __id__]
     _version_key(entry["version"])
     return entry["version"]
 
@@ -428,11 +428,11 @@ class PuffPetPlugin(BasePlugin):
             dialog = AlertDialogBuilder(activity)
             dialog.set_title("vaypi · " + __version__)
             if newer:
-                dialog.set_message(f"Доступна версия {version}. Открой каталог и подтверди обновление vaypi.")
-                def open_catalog(builder, which):
+                dialog.set_message(f"Доступна версия {version}. Скачай файл и открой его в exteraGram для установки.")
+                def download_update(builder, which):
                     builder.dismiss()
-                    self._connect_updates()
-                dialog.set_positive_button("Открыть каталог", open_catalog)
+                    self._download_update(version)
+                dialog.set_positive_button("Скачать обновление", download_update)
                 dialog.set_negative_button("Позже", lambda b, w: b.dismiss())
             else:
                 dialog.set_message("Обновлений нет." if version else "Не удалось проверить GitHub. Попробуй позже.")
@@ -443,11 +443,11 @@ class PuffPetPlugin(BasePlugin):
         except Exception as exc:
             log(f"[vaypi] update dialog: {exc}")
 
-    def _connect_updates(self, _view=None):
+    def _download_update(self, version):
         from android.net import Uri
         from org.telegram.messenger import ApplicationLoader
         from org.telegram.messenger.browser import Browser
-        Browser.openUrl(ApplicationLoader.applicationContext, Uri.parse(UPDATE_LINK))
+        Browser.openUrl(ApplicationLoader.applicationContext, Uri.parse(UPDATE_LINK + "?v=" + version))
 
     def create_settings(self) -> List[Any]:
         pets = int(self.get_setting("pets_count", 0) or 0)
@@ -490,12 +490,6 @@ class PuffPetPlugin(BasePlugin):
                 text="Проверить сейчас",
                 icon="msg_retry",
                 on_click=lambda _view=None: self._check_update(True),
-            ),
-            Text(
-                text="Открыть каталог vaypi",
-                subtext="Добавьте Zfrizz67/vaypi-pugin один раз. Новые версии появятся в каталоге плагинов.",
-                icon="msg_retry",
-                on_click=self._connect_updates,
             ),
             Header(text="Поведение"),
             Switch(
