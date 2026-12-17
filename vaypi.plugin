@@ -42,9 +42,9 @@ __description__ = (
     "стоит на пузырях сообщений и поле ввода, а если подбросить к статус-бару — повиснет на лапках."
 )
 __author__ = "@rfbrtgram"
-__version__ = "1.10"
+__version__ = "2.0.0"
 __category__ = "fun"
-UPDATE_LINK = "https://t.me/exteraPluginRepo?git=https%3A%2F%2Fgithub.com%2FZfrizz67%2Fvaypi-pugin"
+UPDATE_LINK = "https://t.me/exteraPluginRepo?git=https%3A%2F%2Fgithub.com%2FZfrizz67%2Fvaypi-pugin%2Ftree%2Fmain"
 
 
 GRID_W = 18
@@ -230,6 +230,30 @@ class NewMessagesDelegate(dynamic_proxy(NotificationCenter.NotificationCenterDel
             log(f"[{__id__}] notification error: {e}")
 
 
+def _version_key(value):
+    if not isinstance(value, str) or not re.fullmatch(r"[0-9]{1,8}(?:[.][0-9]{1,8}){0,3}", value):
+        raise ValueError("Invalid version")
+    parts = tuple(map(int, value.split(".")))
+    return parts + (0,) * (4 - len(parts))
+
+
+def _latest_version():
+    import json
+    from urllib.request import Request, urlopen
+    url = "https://raw.githubusercontent.com/Zfrizz67/vaypi-pugin/main/extera-plugins.json"
+    request = Request(url, headers={"Cache-Control": "no-cache"})
+    with urlopen(request, timeout=10) as response:
+        raw = response.read(1048577)
+    if len(raw) > 1048576:
+        raise ValueError("Index too large")
+    catalog = json.loads(raw)
+    if catalog["schema"] != 1:
+        raise ValueError("Unknown schema")
+    entry, = [item for item in catalog["plugins"] if item.get("id") == __id__]
+    _version_key(entry["version"])
+    return entry["version"]
+
+
 class PuffPetPlugin(BasePlugin):
     def __init__(self):
         super().__init__()
@@ -238,6 +262,11 @@ class PuffPetPlugin(BasePlugin):
         self._running = False
         self._paused = False
         self._unloaded = False
+        self._check_r = None
+        self._checking = self._manual_check = False
+        self._auto = False
+        self._next_check = 0
+        self._notified = None
         self._cfg = {}
 
         self._decor = None
@@ -267,6 +296,8 @@ class PuffPetPlugin(BasePlugin):
         self._reload_cfg()
         self._handler = Handler(Looper.getMainLooper())
         self._tick_r = R(self._tick)
+        self._check_r = R(self._check_update)
+        self._toggle_check(self.get_setting("auto_check", True))
         self.add_menu_item(
             MenuItemData(
                 menu_type=MenuItemType.DRAWER_MENU,
@@ -283,6 +314,7 @@ class PuffPetPlugin(BasePlugin):
 
     def on_plugin_unload(self):
         self._unloaded = True
+        self._plan_check()
         self._running = False
         if self._handler is not None and self._tick_r is not None:
             self._handler.removeCallbacks(self._tick_r)
@@ -328,12 +360,88 @@ class PuffPetPlugin(BasePlugin):
     def on_app_event(self, event_type):
         if event_type == AppEvent.PAUSE:
             self._paused = True
+            self._plan_check()
             if self._handler is not None and self._tick_r is not None:
                 self._handler.removeCallbacks(self._tick_r)
             self._on_ui(self._stop_sensor)
         elif event_type == AppEvent.RESUME:
             self._paused = False
+            self._plan_check()
             run_on_ui_thread(lambda: self._start(greet=False))
+
+    def _plan_check(self, delay=3000):
+        if self._check_r is None:
+            return
+        self._handler.removeCallbacks(self._check_r)
+        if self._auto and not self._unloaded and not self._paused:
+            self._handler.postDelayed(self._check_r, int(delay))
+
+    def _toggle_check(self, enabled):
+        self._auto = bool(enabled)
+        self._plan_check()
+
+    def _check_update(self, manual=False):
+        if self._unloaded or self._paused or not (manual or self._auto):
+            return
+        if self._checking:
+            self._manual_check |= manual
+            return
+        remaining = self._next_check - time.monotonic()
+        if remaining > 0 and not manual:
+            self._plan_check(max(1000, remaining * 1000))
+            return
+        self._manual_check = manual
+        self._checking = True
+
+        def worker():
+            try:
+                version = _latest_version()
+            except Exception as exc:
+                log(f"[vaypi] update check: {type(exc).__name__}")
+                version = None
+            if not self._unloaded:
+                run_on_ui_thread(lambda: self._check_result(version))
+
+        import threading
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _check_result(self, version):
+        self._checking = False
+        manual = self._manual_check
+        self._manual_check = False
+        if self._unloaded or self._paused or not (manual or self._auto):
+            return
+        delay = 900 if version else 300
+        self._next_check = time.monotonic() + delay
+        self._plan_check(delay * 1000)
+        newer = version and _version_key(version) > _version_key(__version__)
+        if not manual and (not newer or version == self._notified):
+            return
+        try:
+            from ui.alert import AlertDialogBuilder
+            fragment = get_last_fragment()
+            activity = fragment.getParentActivity() if fragment else None
+            if not activity or activity.isFinishing():
+                self._next_check = 0
+                self._plan_check(60000)
+                return
+            dialog = AlertDialogBuilder(activity)
+            dialog.set_title("vaypi · " + __version__)
+            if newer:
+                dialog.set_message(f"Доступна версия {version}. Открой каталог и подтверди обновление vaypi.")
+                def open_catalog(builder, which):
+                    builder.dismiss()
+                    self._connect_updates()
+                dialog.set_positive_button("Открыть каталог", open_catalog)
+                dialog.set_negative_button("Позже", lambda b, w: b.dismiss())
+            else:
+                dialog.set_message("Обновлений нет." if version else "Не удалось проверить GitHub. Попробуй позже.")
+                dialog.set_positive_button("ОК", lambda b, w: b.dismiss())
+            dialog.show()
+            if newer:
+                self._notified = version
+        except Exception as exc:
+            log(f"[vaypi] update dialog: {exc}")
 
     def _connect_updates(self, _view=None):
         from android.net import Uri
@@ -371,8 +479,20 @@ class PuffPetPlugin(BasePlugin):
                 on_change=lambda v: self._on_cfg_change("skin", v),
             ),
             Header(text="Обновления vaypi · " + __version__),
+            Switch(
+                key="auto_check",
+                text="Автопроверка обновлений",
+                subtext="Проверять GitHub при запуске и каждые 15 минут в приложении. Установку подтверждаешь ты.",
+                default=True,
+                on_change=self._toggle_check,
+            ),
             Text(
-                text="Подключить обновления vaypi",
+                text="Проверить сейчас",
+                icon="msg_retry",
+                on_click=lambda _view=None: self._check_update(True),
+            ),
+            Text(
+                text="Открыть каталог vaypi",
                 subtext="Добавьте Zfrizz67/vaypi-pugin один раз. Новые версии появятся в каталоге плагинов.",
                 icon="msg_retry",
                 on_click=self._connect_updates,
