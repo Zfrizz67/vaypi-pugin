@@ -42,9 +42,8 @@ __description__ = (
     "стоит на пузырях сообщений и поле ввода, а если подбросить к статус-бару — повиснет на лапках."
 )
 __author__ = "@rfbrtgram"
-__version__ = "2.0.3"
+__version__ = "2.0.4"
 __category__ = "fun"
-UPDATE_LINK = "https://github.com/Zfrizz67/vaypi-pugin/raw/refs/heads/main/vaypi.plugin"
 
 
 GRID_W = 18
@@ -188,7 +187,64 @@ def _version_key(value):
     return parts + (0,) * (4 - len(parts))
 
 
-def _latest_version():
+def _release_url(version):
+    _version_key(version)
+    return f"https://raw.githubusercontent.com/Zfrizz67/vaypi-pugin/v{version}/vaypi.plugin"
+
+
+def _fetch_release(entry, previous=None):
+    import hashlib
+    from urllib.request import Request, urlopen
+    version = entry["version"]
+    size = entry["size"]
+    digest = entry["sha256"]
+    url = _release_url(version)
+    if entry["id"] != __id__ or not isinstance(size, int) or not 0 < size <= 2097152:
+        raise ValueError("Invalid release metadata")
+    if not re.fullmatch("[a-f0-9]{64}", digest):
+        raise ValueError("Invalid digest")
+    if previous and previous[:2] == (version, digest):
+        return previous
+    with urlopen(Request(url, headers={"User-Agent": "vaypi-update"}), timeout=15) as response:
+        data = response.read(size + 1)
+    if len(data) != size or hashlib.sha256(data).hexdigest() != digest:
+        raise ValueError("File mismatch")
+    for field, value in (("__id__", __id__), ("__version__", version)):
+        if f'{field} = "{value}"'.encode() not in data.splitlines():
+            raise ValueError("Unexpected plugin")
+    return version, digest, data
+
+
+def _save_release(version, data):
+    import base64
+    from android.content import ContentValues
+    from android.provider import MediaStore
+    from org.telegram.messenger import ApplicationLoader
+    resolver = ApplicationLoader.applicationContext.getContentResolver()
+    values = ContentValues()
+    values.put("_display_name", f"vaypi-{version}.plugin")
+    values.put("mime_type", "application/octet-stream")
+    values.put("relative_path", "Download/")
+    values.put("is_pending", "1")
+    uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+    if uri is None:
+        raise IOError("Downloads unavailable")
+    try:
+        stream = resolver.openOutputStream(uri)
+        try:
+            stream.write(Base64.decode(base64.b64encode(data).decode("ascii"), Base64.DEFAULT))
+        finally:
+            stream.close()
+        values.clear()
+        values.put("is_pending", "0")
+        if not resolver.update(uri, values, None, None):
+            raise IOError("Cannot publish file")
+    except Exception:
+        resolver.delete(uri, None, None)
+        raise
+
+
+def _latest_release():
     import base64
     import json
     from urllib.request import Request, urlopen
@@ -211,12 +267,12 @@ def _latest_version():
                 raise ValueError("Unknown schema")
             entry, = [item for item in index["plugins"] if item.get("id") == __id__]
             _version_key(entry["version"])
-            versions.append(entry["version"])
+            versions.append(entry)
         except Exception as exc:
             log(f"[vaypi] update source: {type(exc).__name__}")
     if not versions:
         raise ValueError("No valid update source")
-    return max(versions, key=_version_key)
+    return max(versions, key=lambda e: _version_key(e["version"]))
 
 
 class PuffPetPlugin(BasePlugin):
@@ -232,6 +288,7 @@ class PuffPetPlugin(BasePlugin):
         self._auto = False
         self._next_check = 0
         self._notified = None
+        self._release = None
         self._cfg = {}
 
         self._decor = None
@@ -359,7 +416,11 @@ class PuffPetPlugin(BasePlugin):
 
         def worker():
             try:
-                version = _latest_version()
+                entry = _latest_release()
+                version = entry["version"]
+                if (_version_key(version) > _version_key(__version__)
+                        and not self._unloaded and (self._auto or self._manual_check)):
+                    self._release = _fetch_release(entry, self._release)
             except Exception as exc:
                 log(f"[vaypi] update check: {type(exc).__name__}")
                 version = None
@@ -392,15 +453,15 @@ class PuffPetPlugin(BasePlugin):
             dialog = AlertDialogBuilder(activity)
             dialog.set_title("vaypi · " + __version__)
             if newer:
-                dialog.set_message(f"Установлена {__version__}. На GitHub доступна {version}. Скачай файл и открой его в exteraGram для установки.")
+                dialog.set_message(f"Установлена {__version__}. Версия {version} скачана и проверена. Сохрани файл и открой его в exteraGram.")
                 def download_update(builder, which):
                     builder.dismiss()
                     self._download_update(version)
-                dialog.set_positive_button("Скачать обновление", download_update)
+                dialog.set_positive_button("Сохранить файл", download_update)
                 dialog.set_negative_button("Позже", lambda b, w: b.dismiss())
             else:
                 if not version:
-                    message = "Не удалось проверить GitHub. Попробуй позже."
+                    message = "Не удалось получить или проверить обновление. Попробуй позже."
                 elif _version_key(version) < _version_key(__version__):
                     message = f"Установлена {__version__}. GitHub вернул более старую версию {version}. Повтори проверку позже."
                 else:
@@ -414,10 +475,33 @@ class PuffPetPlugin(BasePlugin):
             log(f"[vaypi] update dialog: {exc}")
 
     def _download_update(self, version):
-        from android.net import Uri
+        import threading
+        from android.os import Build
         from org.telegram.messenger import ApplicationLoader
-        from org.telegram.messenger.browser import Browser
-        Browser.openUrl(ApplicationLoader.applicationContext, Uri.parse(UPDATE_LINK + "?v=" + version))
+        from android.widget import Toast
+        context = ApplicationLoader.applicationContext
+        def direct():
+            from android.net import Uri
+            from org.telegram.messenger.browser import Browser
+            Browser.openUrl(context, Uri.parse(_release_url(version)))
+        if Build.VERSION.SDK_INT < 29:
+            direct()
+            return
+        release = self._release
+        if not release or release[0] != version:
+            self._check_update(True)
+            return
+        def save():
+            try:
+                _save_release(version, release[2])
+                message = f"vaypi {version} сохранён в «Загрузки». Открой файл в exteraGram."
+            except Exception:
+                message = "Не удалось сохранить файл. Откроется прямая ссылка на версию."
+                if not self._unloaded:
+                    run_on_ui_thread(direct)
+            if not self._unloaded:
+                run_on_ui_thread(lambda: Toast.makeText(context, message, Toast.LENGTH_LONG).show())
+        threading.Thread(target=save, daemon=True).start()
 
     def create_settings(self) -> List[Any]:
         pets = int(self.get_setting("pets_count", 0) or 0)
@@ -451,8 +535,8 @@ class PuffPetPlugin(BasePlugin):
             Header(text="Обновления vaypi · " + __version__),
             Switch(
                 key="auto_check",
-                text="Автопроверка обновлений",
-                subtext="Проверять GitHub при запуске и каждые 15 минут в приложении. Установку подтверждаешь ты.",
+                text="Автозагрузка обновлений",
+                subtext="Проверять GitHub при запуске и каждые 15 минут. Скачивать новые версии в память приложения, в том числе по мобильной сети. Установку подтверждаешь ты.",
                 default=True,
                 on_change=self._toggle_check,
             ),
