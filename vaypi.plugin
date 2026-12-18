@@ -42,7 +42,7 @@ __description__ = (
     "стоит на пузырях сообщений и поле ввода, а если подбросить к статус-бару — повиснет на лапках."
 )
 __author__ = "@rfbrtgram"
-__version__ = "2.0.5"
+__version__ = "2.0.6"
 __category__ = "fun"
 
 
@@ -578,7 +578,7 @@ class PuffPetPlugin(BasePlugin):
                 icon="msg_emoji_cat",
                 on_change=lambda v: self._on_cfg_change("skin", v),
             ),
-            Header(text="Обновления vaypi · " + __version__),
+            Header(text="Обновления vaypi · " + __version__ + " · Тест"),
             Switch(
                 key="auto_check",
                 text="Автопроверка обновлений",
